@@ -95,7 +95,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to add OpenAI, Ollama, BrowserStack, or F
 
 ## Built With This Tool
 
-`mobile-agent-testers` was built to QA **[PanelVerse](https://saulicious5.gumroad.com/l/panelverse)** — a store-ready native **Android (Kotlin) + iOS (SwiftUI)** comic, manga & PDF reader with HTTPS OPDS 1.2 (Komga/Kavita/Calibre), Firebase sync, and OWASP security hardening.
+`mobile-agent-testers` was built to QA **[PanelVerse](https://hazemserry.gumroad.com/l/panelverse)** — a store-ready native **Android (Kotlin) + iOS (SwiftUI)** comic, manga & PDF reader with HTTPS OPDS 1.2 (Komga/Kavita/Calibre), Firebase sync, and OWASP security hardening.
 
 ---
 
