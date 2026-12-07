@@ -1,0 +1,143 @@
+name: Mobile Agent Testers
+
+on:
+  workflow_dispatch:
+    inputs:
+      num_testers:
+        description: "Number of parallel AI testers"
+        required: false
+        default: "20"
+      backend:
+        description: "AI backend (gemini | anthropic | claude-cli | demo)"
+        required: false
+        default: "demo"
+      driver:
+        description: "Device driver (maestro | demo)"
+        required: false
+        default: "demo"
+      config:
+        description: "Path to YAML config"
+        required: false
+        default: "config.example.yaml"
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan Tester Matrix
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+      - id: plan
+        run: |
+          COUNT="${{ github.event.inputs.num_testers || '6' }}"
+          CFG="${{ github.event.inputs.config || 'config.example.yaml' }}"
+          MATRIX=$(mobile-agent-testers plan -c "$CFG" -n "$COUNT" --github-matrix)
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
+  test-device:
+    name: "Tester #${{ matrix.index }} (${{ matrix.device_name }} · ${{ matrix.locale }})"
+    needs: plan
+    fail-fast: false
+    runs-on: ${{ (github.event.inputs.driver || 'demo') == 'maestro' && matrix.runner_os || 'ubuntu-latest' }}
+    strategy:
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+
+      - name: Install Maestro CLI (real device runs)
+        if: ${{ (github.event.inputs.driver || 'demo') == 'maestro' }}
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Boot Android Emulator (Maestro + Android)
+        if: ${{ (github.event.inputs.driver || 'demo') == 'maestro' && matrix.platform == 'android' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: |
+            mobile-agent-testers run \
+              -c "${{ github.event.inputs.config || 'config.example.yaml' }}" \
+              -n "${{ github.event.inputs.num_testers || '6' }}" \
+              --tester-index "${{ matrix.index }}" \
+              --backend "${{ github.event.inputs.backend || 'gemini' }}" \
+              --driver maestro \
+              -o mat-results
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+      - name: Run Tester (iOS Simulator or Demo Driver)
+        if: ${{ (github.event.inputs.driver || 'demo') != 'maestro' || matrix.platform == 'ios' }}
+        run: |
+          mobile-agent-testers run \
+            -c "${{ github.event.inputs.config || 'config.example.yaml' }}" \
+            -n "${{ github.event.inputs.num_testers || '6' }}" \
+            --tester-index "${{ matrix.index }}" \
+            --backend "${{ github.event.inputs.backend || 'demo' }}" \
+            --driver "${{ github.event.inputs.driver || 'demo' }}" \
+            -o mat-results
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+      - name: Upload Tester Result Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tester-result-${{ matrix.index }}
+          path: mat-results/testers/${{ matrix.tester_id }}
+          retention-days: 7
+
+  aggregate:
+    name: Aggregate & Build Live Dashboard
+    needs: test-device
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+
+      - name: Download All Tester Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: tester-result-*
+          path: mat-results/testers
+          merge-multiple: false
+
+      - name: Normalize Artifact Paths & Aggregate Report
+        run: |
+          mobile-agent-testers aggregate mat-results -o mat-results --app-name "Mobile App"
+          cat mat-results/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Final Report & HTML Dashboard
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-agent-testers-report
+          path: |
+            mat-results/report.md
+            mat-results/report.json
+            mat-results/dashboard.html
+            mat-results/testers/**/screenshots/*.png
+          retention-days: 14

@@ -1,0 +1,66 @@
+# mobile-agent-testers configuration
+# Run with: mobile-agent-testers run -c config.example.yaml
+
+app:
+  name: "PanelChat (Sample Flutter App)"
+  framework: "flutter" # flutter | react-native | native
+  path: "examples/sample-flutter-app"
+  app_id: "com.example.panelchat"
+  build_command: "flutter build apk --debug"
+  android_apk: "examples/sample-flutter-app/build/app/outputs/flutter-apk/app-debug.apk"
+  ios_app: "examples/sample-flutter-app/build/ios/iphonesimulator/Runner.app"
+
+runner:
+  num_testers: 20
+  max_steps_per_tester: 8
+  parallel_workers: 4
+  backend: "gemini"     # gemini | anthropic | claude-cli | demo
+  model: ""             # optional override (e.g. gemini-2.5-flash, claude-sonnet-4-20250514)
+  driver: "maestro"     # maestro | demo
+  output_dir: "mat-results"
+  seed: 42
+
+# Mix built-in preset IDs and custom device profiles
+devices:
+  - iphone-se
+  - iphone-15
+  - iphone-16-pro-max
+  - ipad-mini
+  - pixel-8
+  - pixel-8-pro
+  - pixel-4a-small
+  - budget-android-small
+  - galaxy-s24-ultra
+  - pixel-tablet
+
+# Includes long-text languages (German, Swedish, Finnish) and RTL languages (Arabic, Hebrew)
+locales:
+  - en-US
+  - sv-SE
+  - de-DE
+  - fi-FI
+  - ar-SA
+  - he-IL
+  - fr-FR
+  - es-ES
+  - ja-JP
+  - pt-BR
+
+# Built-in personas + custom inline persona example
+personas:
+  - anna-senior
+  - malik-power
+  - fatima-rtl
+  - erik-commuter
+  - liisa-detail
+  - carlos-firsttimer
+  - priya-screenreader
+  - hans-privacy
+  - yuki-tablet
+  - nadia-multitask
+
+goals:
+  - "Complete onboarding and accept terms without confusion"
+  - "Open Messages and send a quick reply in the dialog"
+  - "Open Settings, inspect notification preferences, and navigate back cleanly"
+  - "Open Upgrade to Pro checkout and verify promo code + payment flow"

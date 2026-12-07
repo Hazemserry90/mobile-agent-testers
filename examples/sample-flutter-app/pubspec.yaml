@@ -1,0 +1,16 @@
+name: panelchat_sample
+description: Sample open-source Flutter app with intentional i18n, RTL, layout, and UX bugs for mobile-agent-testers demos.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
